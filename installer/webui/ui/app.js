@@ -950,8 +950,8 @@
   }
 
   // 快速安装：协议通过后直接以默认参数开装；自定义则进入选项页
-  // 「同意并继续」：协议未读完时不再静默无效，而是高亮滚动条并给出完整阅读提示；
-  // 读完但未勾选 → 高亮勾选框提醒；勾选后 → 继续
+  // 「同意并继续」：协议未读完时按钮保持不可点，点击只做视觉提醒——
+  // 高亮滚动条与勾选框 + 提示文案，不代替用户滚动（阅读必须由用户自己完成）
   function proceedAfterLicense() {
     if (state.page === 'license') {
       if (!state.licenseBottom) {
@@ -961,7 +961,6 @@
         box.classList.add('license-nudge')
         state.licenseNudge = true
         renderLicenseHints()
-        box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
         return
       }
       if (!state.agreed) {
