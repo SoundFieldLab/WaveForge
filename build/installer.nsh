@@ -56,7 +56,8 @@
 
 !macro WaveWebUiBootstrap
   System::Call 'kernel32::SetEnvironmentVariableW(w "WF_PRODUCT", w "${PRODUCT_NAME}")'
-  FileOpen $0 "$PLUGINSDIR\webui\bootstrap.txt" w
+  ; 壳从 %TEMP%\WaveForgeSetup 固定目录启动（见壳分支注释：避开 PLUGINSDIR 清理与单实例互斥）
+  FileOpen $0 "$TEMP\WaveForgeSetup\webui\bootstrap.txt" w
   ${If} $0 == ""
     Quit
   ${EndIf}
@@ -67,7 +68,7 @@
   ; PRODUCT_FILENAME 由 eb /D 注入且从脚本第 0 行生效，与 common.nsh:16 的拼接等值
   FileWrite $0 "APP_EXE=${PRODUCT_FILENAME}.exe$\r$\n"
   FileWrite $0 "EXEPATH=$EXEPATH$\r$\n"
-  FileWrite $0 "UI_DIR=$PLUGINSDIR\webui\ui$\r$\n"
+  FileWrite $0 "UI_DIR=$TEMP\WaveForgeSetup\webui\ui$\r$\n"
   !ifdef ESTIMATED_SIZE
     IntOp $1 ${ESTIMATED_SIZE} / 1024
     IntOp $1 $1 + 1
@@ -564,26 +565,29 @@ FunctionEnd
   !ifdef WF_WEBUI
     !ifndef WF_PREVIEW
       ${If} $WaveIsUpdate != "1"
-        ; WebView2 壳模式：解出壳与 UI，写入引导信息后交出控制权
+        ; WebView2 壳模式：解出壳与 UI，写入引导信息后交出控制权。
+        ; 关键：壳须从 $PLUGINSDIR 之外的固定目录启动（%TEMP%\WaveForgeSetup）——
+        ; 壳要静默二次启动本 Setup.exe 做真实安装，而第一轮进程持有 APP_GUID
+        ; 互斥（allowOnlyOneInstallerInstance），第二轮会被单实例守卫静默杀掉。
+        ; 因此这里改回 Exec + Quit：先把 webui 复制到 TEMP 固定目录避开
+        ; PLUGINSDIR 的退出清理（WebView2 程序集按需加载不再依赖临时目录），
+        ; 第一轮退出释放互斥后，壳 spawn 的第二轮才能正常运行。
         InitPluginsDir
         SetOutPath "$PLUGINSDIR"
         File /r "${BUILD_RESOURCES_DIR}\webui"
+        CreateDirectory "$TEMP\WaveForgeSetup"
+        CopyFiles /SILENT "$PLUGINSDIR\webui\*.*" "$TEMP\WaveForgeSetup\webui"
         !insertmacro WaveWebUiBootstrap
         !ifdef WF_PROBE
           ; 探针：等待壳退出并把退出码落盘，便于端到端断言
-          ExecWait '"$PLUGINSDIR\webui\WaveForgeSetupUI.exe" --bootstrap "$PLUGINSDIR\webui\bootstrap.txt"' $0
+          ExecWait '"$TEMP\WaveForgeSetup\webui\WaveForgeSetupUI.exe" --bootstrap "$TEMP\WaveForgeSetup\webui\bootstrap.txt"' $0
           FileOpen $1 "$EXEDIR\probe-shell-exit.txt" w
           FileWrite $1 "exit=$0"
           FileClose $1
         !else
-          ; 等待壳退出：Exec + Quit 会让 NSIS 在壳仍需按需加载 WebView2 托管程序集时
-          ; 清理 $PLUGINSDIR（FileNotFoundException → ERR_FILE_NOT_FOUND 白屏）。
-          ; ExecWait 保证临时目录在壳正常退出后才回收。
-          ExecWait '"$PLUGINSDIR\webui\WaveForgeSetupUI.exe" --bootstrap "$PLUGINSDIR\webui\bootstrap.txt"' $0
-          ${If} $0 == 32
-            ; 用户在壳里点了取消：直接退出，NSIS 不进入真实安装流程
-            Quit
-          ${EndIf}
+          ; 壳在固定目录运行，PLUGINSDIR 清理不再影响它；退出即释放互斥，
+          ; 壳 spawn 的静默安装才能通过单实例守卫
+          Exec '"$TEMP\WaveForgeSetup\webui\WaveForgeSetupUI.exe" --bootstrap "$TEMP\WaveForgeSetup\webui\bootstrap.txt"'
         !endif
         Quit
       ${EndIf}
@@ -1631,6 +1635,9 @@ Function un.WaveWebUiUninstallCreate
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
     File /r "${BUILD_RESOURCES_DIR}\webui"
+    ; 卸载无二次启动需求，但 bootstrap 宏统一写到 %TEMP%\WaveForgeSetup（壳按 bootstrap 定位 UI）
+    CreateDirectory "$TEMP\WaveForgeSetup"
+    CopyFiles /SILENT "$PLUGINSDIR\webui\*.*" "$TEMP\WaveForgeSetup\webui"
     !insertmacro WaveWebUiBootstrap
     ; 卸载上下文：目标目录与当前安装目录
     System::Call 'kernel32::SetEnvironmentVariableW(w "WF_UNINSTALL", w "1")'
@@ -1640,7 +1647,7 @@ Function un.WaveWebUiUninstallCreate
       ; 探针/自动化专用：壳自动确认并执行卸载（保留默认勾选；生产安装器绝不带此开关）
       System::Call 'kernel32::SetEnvironmentVariableW(w "WF_SETUP_AUTODEMO", w "1")'
     !endif
-    ExecWait '"$PLUGINSDIR\webui\WaveForgeSetupUI.exe" --uninstall --bootstrap "$PLUGINSDIR\webui\bootstrap.txt"' $0
+    ExecWait '"$TEMP\WaveForgeSetup\webui\WaveForgeSetupUI.exe" --uninstall --bootstrap "$TEMP\WaveForgeSetup\webui\bootstrap.txt"' $0
     ; 用户在确认页取消（exit=32）：跳过全部收尾删除
     ${If} $0 == 32
       Quit
