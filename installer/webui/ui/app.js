@@ -660,6 +660,19 @@
     } else if (d.phase === 'error') {
       setPhase('extract')
       $('stat-eta').textContent = t('errProblem')
+    } else if (d.phase === 'cleanup') {
+      // 进度停滞（卸载旧版本 / 写注册表 / 快捷方式）：切换"收尾配置"步骤 + 文案
+      setPhase('finish')
+      if (state.cleanupHint !== true) {
+        state.cleanupHint = true
+        $('stat-eta').textContent = t('cleanupHint')
+      }
+    } else if (d.phase === 'extract') {
+      // 恢复增长：回到释放文件阶段，清掉收尾提示
+      if (state.cleanupHint === true) {
+        state.cleanupHint = false
+        $('stat-eta').textContent = ''
+      }
     }
   }
 

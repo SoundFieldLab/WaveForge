@@ -97,6 +97,9 @@ namespace WaveForge.SetupUI
         private System.Windows.Forms.Timer _poll;
         private long _lastBytes;
         private DateTime _lastTick;
+        // 进度停滞检测：升级安装时 NSIS 先卸载旧版本（几十万文件），目录大小持续下降或不变，
+        // percent 会长期钉在 96% —— UI 需要切换到"收尾配置"提示避免看起来像卡死
+        private DateTime _stallSince = DateTime.MinValue;
         private int _exitCode;
 
         public int ExitCode { get { return _exitCode; } }
@@ -651,6 +654,7 @@ namespace WaveForge.SetupUI
                 int code = _installer.Process.ExitCode;
                 string appExe = Bs("APP_EXE", "app.exe");
                 bool ok = code == 0 && File.Exists(Path.Combine(_installDir, appExe));
+                _stallSince = DateTime.MinValue;
                 PostEvent("update", new
                 {
                     phase = ok ? "done" : "error",
@@ -662,13 +666,19 @@ namespace WaveForge.SetupUI
                 _exitCode = ok ? 0 : 4;
                 return;
             }
+            // 停滞检测：目录大小 20 秒无增长（卸载旧版本 / 写注册表 / 快捷方式等收尾，
+            // 几十万小文件的卸载可能持续数分钟）→ 切 cleanup 阶段，UI 显示收尾提示而非假死
+            bool stalled = Math.Abs(db) < 1024 * 1024; // 1MB 内视为无变化
+            if (!stalled) _stallSince = DateTime.MinValue;
+            else if (_stallSince == DateTime.MinValue) _stallSince = DateTime.Now;
+            bool cleanup = stalled && (DateTime.Now - _stallSince).TotalSeconds >= 20;
             PostEvent("update", new
             {
-                phase = "extract",
+                phase = cleanup ? "cleanup" : "extract",
                 percent = percent,
                 copiedMb = (long)(bytes / 1048576.0),
                 totalMb = estMb,
-                speedMbps = speed > 0.5 ? speed.ToString("F0") : "",
+                speedMbps = cleanup ? "" : (speed > 0.5 ? speed.ToString("F0") : ""),
             });
         }
 
