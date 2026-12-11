@@ -601,6 +601,8 @@ namespace WaveForge.SetupUI
 
             _lastBytes = 0;
             _lastTick = DateTime.Now;
+            _lastPercent = 0;
+            _stallSince = DateTime.MinValue;
             _poll = new System.Windows.Forms.Timer();
             _poll.Interval = 500;
             _poll.Tick += PollInstall;
@@ -640,8 +642,6 @@ namespace WaveForge.SetupUI
             long bytes = DirSize(_installDir);
             int estMb = ParseInt(Bs("EST_MB", "0"));
             long totalKb = estMb * 1024L;
-            double frac = totalKb > 0 ? Math.Min(0.96, (double)bytes / totalKb) : 0.1;
-            int percent = (int)Math.Round(frac * 100);
             double dsec = (DateTime.Now - _lastTick).TotalSeconds;
             long db = bytes - _lastBytes;
             double speed = dsec > 0 ? (db / 1048576.0) / dsec : 0;
@@ -658,7 +658,7 @@ namespace WaveForge.SetupUI
                 PostEvent("update", new
                 {
                     phase = ok ? "done" : "error",
-                    percent = ok ? 100 : percent,
+                    percent = ok ? 100 : _lastPercent,
                     copiedMb = (long)(bytes / 1048576.0),
                     totalMb = estMb,
                     speedMbps = "",
@@ -666,21 +666,48 @@ namespace WaveForge.SetupUI
                 _exitCode = ok ? 0 : 4;
                 return;
             }
-            // 停滞检测：目录大小 20 秒无增长（卸载旧版本 / 写注册表 / 快捷方式等收尾，
-            // 几十万小文件的卸载可能持续数分钟）→ 切 cleanup 阶段，UI 显示收尾提示而非假死
-            bool stalled = Math.Abs(db) < 1024 * 1024; // 1MB 内视为无变化
-            if (!stalled) _stallSince = DateTime.MinValue;
-            else if (_stallSince == DateTime.MinValue) _stallSince = DateTime.Now;
-            bool cleanup = stalled && (DateTime.Now - _stallSince).TotalSeconds >= 20;
+
+            // 阶段判定（升级安装的目录大小曲线是「旧版卸载下降 → 新版解压上升」）：
+            //   db 明显为负        → 卸载旧版本中（cleanup，percent 保持不再随残留大小波动）
+            //   db ≈ 0 且持续 20s  → 收尾写入（cleanup）
+            //   db 明显为正        → 释放文件（extract，percent = bytes/est）
+            // 卸载期间若拿残留大小算 percent 会倒退回 13% 之类的怪值，UI 单调递增层也会跟着错。
+            int percent;
+            string phase;
+            if (db < -1024 * 1024)
+            {
+                // 卸载旧版本：进入清理阶段后 percent 冻结，不再被下降的目录大小污染
+                phase = "cleanup";
+                percent = _lastPercent;
+                _stallSince = DateTime.MinValue;
+            }
+            else if (Math.Abs(db) < 1024 * 1024)
+            {
+                // 大小停滞：可能是收尾写入，也可能是卸载尾声
+                if (_stallSince == DateTime.MinValue) _stallSince = DateTime.Now;
+                bool stalledLong = (DateTime.Now - _stallSince).TotalSeconds >= 20;
+                phase = stalledLong ? "cleanup" : (bytes >= totalKb * 0.5 ? "extract" : "cleanup");
+                percent = phase == "extract" ? (int)Math.Round(Math.Min(0.96, (double)bytes / totalKb) * 100) : _lastPercent;
+            }
+            else
+            {
+                // 正常释放：percent 单调不回退
+                _stallSince = DateTime.MinValue;
+                percent = Math.Max(_lastPercent, (int)Math.Round(Math.Min(0.96, (double)bytes / totalKb) * 100));
+                phase = "extract";
+            }
+            if (percent > _lastPercent) _lastPercent = percent;
             PostEvent("update", new
             {
-                phase = cleanup ? "cleanup" : "extract",
+                phase = phase,
                 percent = percent,
                 copiedMb = (long)(bytes / 1048576.0),
                 totalMb = estMb,
-                speedMbps = cleanup ? "" : (speed > 0.5 ? speed.ToString("F0") : ""),
+                speedMbps = phase == "extract" && speed > 0.5 ? speed.ToString("F0") : "",
             });
         }
+
+        private int _lastPercent;
 
         private string _installDir;
 
