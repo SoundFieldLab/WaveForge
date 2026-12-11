@@ -83,6 +83,8 @@
       "python-apple-bridge/**/*",
       "!python-beat-service/packages/**/*",
       "local-server.mjs",
+      "wallpaper-engine-scene.mjs",
+      "tv-extensions.mjs",
       "requirements.txt",
       "THIRD_PARTY_NOTICES.md",
       "src/services/waveforge-engine-v3/LICENSE",
