@@ -580,6 +580,10 @@ FunctionEnd
           ; 清理 $PLUGINSDIR（FileNotFoundException → ERR_FILE_NOT_FOUND 白屏）。
           ; ExecWait 保证临时目录在壳正常退出后才回收。
           ExecWait '"$PLUGINSDIR\webui\WaveForgeSetupUI.exe" --bootstrap "$PLUGINSDIR\webui\bootstrap.txt"' $0
+          ${If} $0 == 32
+            ; 用户在壳里点了取消：直接退出，NSIS 不进入真实安装流程
+            Quit
+          ${EndIf}
         !endif
         Quit
       ${EndIf}
