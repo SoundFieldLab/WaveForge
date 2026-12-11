@@ -360,12 +360,17 @@ body::after {
 }
 .license-box::-webkit-scrollbar { width: 8px; }
 .license-box::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
-/* 未读完就点"同意并继续"：滚动条高亮闪烁 + 边框呼吸提示，读完自动恢复 */
+/* 未读完就点"同意并继续"：滚动条高亮闪烁 + 边框呼吸提示，读完自动恢复；无任何滚动动作 */
 .license-box.license-nudge { border-color: var(--brand, #5b9bff); box-shadow: 0 0 0 1px var(--brand, #5b9bff); animation: licenseNudge 0.9s ease-in-out 3; }
 .license-box.license-nudge::-webkit-scrollbar-thumb { background: var(--brand, #5b9bff); animation: nudgeThumb 0.9s ease-in-out 3; }
 .license-box.license-nudge::-webkit-scrollbar-track { background: rgba(91, 155, 255, 0.18); border-radius: 4px; }
 @keyframes licenseNudge { 0%, 100% { box-shadow: 0 0 0 1px var(--brand, #5b9bff); } 50% { box-shadow: 0 0 0 4px rgba(91, 155, 255, 0.28); } }
 @keyframes nudgeThumb { 0%, 100% { background: var(--brand, #5b9bff); } 50% { background: rgba(91, 155, 255, 0.5); } }
+/* 「同意并继续」默认灰色（协议未读完），读完恢复品牌渐变 */
+#btn-license-next.agree-pending { filter: grayscale(1); opacity: 0.45; cursor: not-allowed; }
+/* 未读完点了它：红色发光提示（按钮本身不可用），读完自动恢复 */
+#btn-license-next.agree-deny { filter: none; opacity: 1; animation: agreeDeny 0.9s ease-in-out 3; }
+@keyframes agreeDeny { 0%, 100% { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.7), 0 0 14px rgba(239, 68, 68, 0.35); } 50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.3), 0 0 26px rgba(239, 68, 68, 0.55); } }
 /* 读完但未勾选就点继续：勾选框抖动提醒 */
 .agree-shake { animation: agreeShake 0.5s ease-in-out 2; }
 @keyframes agreeShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }

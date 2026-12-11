@@ -364,19 +364,21 @@
   function initLicense() {
     var box = $('license-box')
     renderLicense()
+    // 「同意并继续」初始灰色（协议未读完），读完恢复可用色
+    $('btn-license-next').classList.add('agree-pending')
     function onScroll() {
       if (state.licenseBottom) return
       if (box.scrollTop + box.clientHeight >= box.scrollHeight - 26) {
         state.licenseBottom = true
         $('agree-check').disabled = false
         box.classList.remove('license-nudge')
+        $('btn-license-next').classList.remove('agree-pending', 'agree-deny')
         renderLicenseHints()
       }
     }
     box.addEventListener('scroll', onScroll)
     setTimeout(onScroll, 250)
-    // 「同意并继续」不再因未读而禁用：未读完就点 → 高亮滚动条 + 提示并自动跳到底部（见 proceedAfterLicense）。
-    // 读完后仍需勾选才视为同意；勾选状态只约束勾选框自身，不锁按钮。
+    // 未读完点按钮 → 红光提醒（proceedAfterLicense）；读完后勾选才真正继续
     $('agree-check').addEventListener('click', function () {
       if (this.disabled) return
       state.agreed = !state.agreed
@@ -950,15 +952,20 @@
   }
 
   // 快速安装：协议通过后直接以默认参数开装；自定义则进入选项页
-  // 「同意并继续」：协议未读完时按钮保持不可点，点击只做视觉提醒——
-  // 高亮滚动条与勾选框 + 提示文案，不代替用户滚动（阅读必须由用户自己完成）
+  // 「同意并继续」默认灰色（协议未读完），点击只做视觉提醒：
+  // 按钮红光、滚动条高亮、提示文字，期间无任何滚动/页面动作；
+  // 读完后勾选 → 按钮恢复可用色，点击才继续
   function proceedAfterLicense() {
     if (state.page === 'license') {
+      var btn = $('btn-license-next')
       if (!state.licenseBottom) {
         var box = $('license-box')
         box.classList.remove('license-nudge')
         void box.offsetWidth // 重启动画
         box.classList.add('license-nudge')
+        btn.classList.remove('agree-deny')
+        void btn.offsetWidth
+        btn.classList.add('agree-deny')
         state.licenseNudge = true
         renderLicenseHints()
         return
