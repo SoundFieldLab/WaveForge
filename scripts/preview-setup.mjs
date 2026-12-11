@@ -51,8 +51,26 @@ if (!makensis) {
   process.exit(1)
 }
 
-execFileSync(makensis, ['/V2', `/DSRC=${ROOT.replace(/\\/g, '/')}`, `/DAPP_VERSION=${APP_VERSION}`, `/DESTIMATED_SIZE=${estimatedSizeKb}`, NSI], { stdio: 'inherit', cwd: ROOT })
-execFileSync(makensis, ['/V2', `/DSRC=${ROOT.replace(/\\/g, '/')}`, UNINSTALL_NSI], { stdio: 'inherit', cwd: ROOT })
+// StdUtils 等插件在 electron-builder 的 nsis-resources 缓存里（目录名带 hash，动态探测两层）
+function findNsisPluginDir() {
+  const cacheRoot = join(process.env.LOCALAPPDATA || join(process.env.USERPROFILE || '', 'AppData', 'Local'), 'electron-builder', 'Cache')
+  if (!existsSync(cacheRoot)) return null
+  for (const entry of readdirSync(cacheRoot)) {
+    if (!entry.startsWith('nsis-resources')) continue
+    // 缓存下有解压目录（nsis-resources-x.y.z-<hash>），插件在其 Plugins/<arch>/ 下
+    for (const sub of readdirSync(join(cacheRoot, entry))) {
+      const plugins = join(cacheRoot, entry, sub, 'Plugins', 'x86-unicode')
+      if (existsSync(plugins)) return plugins
+    }
+  }
+  return null
+}
+const pluginDir = findNsisPluginDir()
+if (pluginDir) console.log('NSIS plugin dir: ' + pluginDir)
+else console.warn('⚠️ 未找到 nsis-resources 插件目录，StdUtils 依赖的宏将不可用')
+
+execFileSync(makensis, ['/V2', `/DSRC=${ROOT.replace(/\\/g, '/')}`, `/DAPP_VERSION=${APP_VERSION}`, `/DESTIMATED_SIZE=${estimatedSizeKb}`, ...(pluginDir ? [`/DNSIS_PLUGIN_DIR=${pluginDir}`] : []), NSI], { stdio: 'inherit', cwd: ROOT })
+execFileSync(makensis, ['/V2', `/DSRC=${ROOT.replace(/\\/g, '/')}`, ...(pluginDir ? [`/DNSIS_PLUGIN_DIR=${pluginDir}`] : []), UNINSTALL_NSI], { stdio: 'inherit', cwd: ROOT })
 execFileSync(UNINSTALL_BUILDER, [], { stdio: 'inherit', cwd: ROOT })
 unlinkSync(UNINSTALL_BUILDER)
 console.log(`\n安装预览：${OUT}\n卸载预览：${UNINSTALL_OUT}\n两个预览都不会写入或删除应用文件。`)

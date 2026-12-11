@@ -354,6 +354,13 @@
     }
     $('license-content').innerHTML = html
   }
+  // 协议提示文案：读完前显示"需完整阅读"，读完后消失（用于勾选行 + 点同意后的提示）
+  function renderLicenseHints() {
+    var hint = $('agree-hint')
+    if (!hint) return
+    hint.textContent = state.licenseBottom ? '' : t(state.licenseNudge ? 'readHintNudge' : 'agreeHint')
+    hint.classList.toggle('nudge', !state.licenseBottom && !!state.licenseNudge)
+  }
   function initLicense() {
     var box = $('license-box')
     renderLicense()
@@ -362,16 +369,18 @@
       if (box.scrollTop + box.clientHeight >= box.scrollHeight - 26) {
         state.licenseBottom = true
         $('agree-check').disabled = false
-        $('agree-hint').textContent = ''
+        box.classList.remove('license-nudge')
+        renderLicenseHints()
       }
     }
     box.addEventListener('scroll', onScroll)
     setTimeout(onScroll, 250)
+    // 「同意并继续」不再因未读而禁用：未读完就点 → 高亮滚动条 + 提示并自动跳到底部（见 proceedAfterLicense）。
+    // 读完后仍需勾选才视为同意；勾选状态只约束勾选框自身，不锁按钮。
     $('agree-check').addEventListener('click', function () {
       if (this.disabled) return
       state.agreed = !state.agreed
       this.classList.toggle('checked', state.agreed)
-      $('btn-license-next').disabled = !state.agreed
     })
     // 点文字同样可以勾选，更顺手
     $('agree-text').addEventListener('click', function () {
@@ -770,19 +779,55 @@
     pick.path = ''
     $('pick-new-row').classList.add('hidden')
     $('pick-mask').classList.remove('hidden')
+    renderKnownPlaces()
     pickEnter('')
   }
   function closePicker() { $('pick-mask').classList.add('hidden') }
+  // 常用位置快捷行：桌面 / 下载 / 文档（shell 取真实路径，缓存避免重复 IPC）
+  var knownPlaces = null
+  function renderKnownPlaces() {
+    var wrap = $('pick-places')
+    if (!wrap) return
+    if (!knownPlaces) {
+      host.getKnownFolders().then(function (kf) { knownPlaces = kf || {}; renderKnownPlaces() }).catch(function () { knownPlaces = {} })
+      wrap.innerHTML = ''
+      return
+    }
+    var items = [
+      { key: 'desktop', icon: '<rect x="2.5" y="4" width="11" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M6 14.5h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>' },
+      { key: 'downloads', icon: '<path d="M8 2.5v7m0 0l-3-3m3 3l3-3M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>' },
+      { key: 'documents', icon: '<path d="M4 2.5h5.5L13 6v7.5H4z M9.5 2.5V6H13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>' },
+    ]
+    var html = ''
+    for (var i = 0; i < items.length; i++) {
+      var p = knownPlaces[items[i].key]
+      if (!p) continue
+      html += '<button class="pick-place" data-p="' + escapeHtml(p) + '" title="' + escapeHtml(p) + '">'
+        + '<svg viewBox="0 0 16 16">' + items[i].icon + '</svg>'
+        + '<span>' + escapeHtml(t('place_' + items[i].key)) + '</span></button>'
+    }
+    wrap.innerHTML = html
+    var btns = wrap.querySelectorAll('.pick-place')
+    for (var j = 0; j < btns.length; j++) {
+      btns[j].addEventListener('click', function () { pickEnter(this.getAttribute('data-p')) })
+    }
+  }
   function confirmPick() {
     var chosen = pick.path
     closePicker()
     if (!chosen) { toast('请先进入一个磁盘或文件夹'); return }
+    chosen = smartInstallDir(chosen)
+    setDir(chosen, true)
+  }
+  // 智能安装目录：用户选择的是盘根 → 落到 X:\WaveForge（自动创建）；
+  // 用户选的是具体文件夹（含桌面/下载/文档等常用位置）→ 视为用户已自建，直接使用不再包一层
+  function smartInstallDir(chosen) {
     var m = chosen.match(/^([a-zA-Z]:)\\?$/)
     if (m) {
-      chosen = m[1] + '\\WaveForge'
       host.createDir(m[1] + '\\', 'WaveForge').catch(function () {})
+      return m[1] + '\\WaveForge'
     }
-    setDir(chosen, true)
+    return chosen
   }
 
   /* ---------- 退出 / 取消 ---------- */
@@ -905,7 +950,30 @@
   }
 
   // 快速安装：协议通过后直接以默认参数开装；自定义则进入选项页
+  // 「同意并继续」：协议未读完时不再静默无效，而是高亮滚动条并给出完整阅读提示；
+  // 读完但未勾选 → 高亮勾选框提醒；勾选后 → 继续
   function proceedAfterLicense() {
+    if (state.page === 'license') {
+      if (!state.licenseBottom) {
+        var box = $('license-box')
+        box.classList.remove('license-nudge')
+        void box.offsetWidth // 重启动画
+        box.classList.add('license-nudge')
+        state.licenseNudge = true
+        renderLicenseHints()
+        box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
+        return
+      }
+      if (!state.agreed) {
+        // 读完了但没勾：抖动勾选框提醒用户
+        var check = $('agree-check')
+        check.classList.remove('agree-shake')
+        void check.offsetWidth
+        check.classList.add('agree-shake')
+        check.focus()
+        return
+      }
+    }
     if (state.custom) { go('options'); return }
     state.scope = 'current'
     state.desktopShortcut = true

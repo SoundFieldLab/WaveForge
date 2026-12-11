@@ -35,6 +35,11 @@ Var ReviewTarget
 !addincludedir "${SRC}"
 !addincludedir "${SRC}/node_modules/app-builder-lib/templates/nsis"
 !addincludedir "${SRC}/node_modules/app-builder-lib/templates/nsis/include"
+; StdUtils 插件（GetAllParameters）在 electron-builder 的 nsis-resources 缓存里；
+; eb 正式构建经 -X!addplugindir 注入，preview 由 preview-setup.mjs 以 /DNSIS_PLUGIN_DIR 传入
+!ifdef NSIS_PLUGIN_DIR
+!addplugindir /x86-unicode "${NSIS_PLUGIN_DIR}"
+!endif
 !include "FileFunc.nsh"
 !include "StdUtils.nsh"
 !include "${SRC}\node_modules\app-builder-lib\templates\nsis\multiUser.nsh"

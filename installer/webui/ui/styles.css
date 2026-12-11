@@ -360,6 +360,15 @@ body::after {
 }
 .license-box::-webkit-scrollbar { width: 8px; }
 .license-box::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+/* 未读完就点"同意并继续"：滚动条高亮闪烁 + 边框呼吸提示，读完自动恢复 */
+.license-box.license-nudge { border-color: var(--brand, #5b9bff); box-shadow: 0 0 0 1px var(--brand, #5b9bff); animation: licenseNudge 0.9s ease-in-out 3; }
+.license-box.license-nudge::-webkit-scrollbar-thumb { background: var(--brand, #5b9bff); animation: nudgeThumb 0.9s ease-in-out 3; }
+.license-box.license-nudge::-webkit-scrollbar-track { background: rgba(91, 155, 255, 0.18); border-radius: 4px; }
+@keyframes licenseNudge { 0%, 100% { box-shadow: 0 0 0 1px var(--brand, #5b9bff); } 50% { box-shadow: 0 0 0 4px rgba(91, 155, 255, 0.28); } }
+@keyframes nudgeThumb { 0%, 100% { background: var(--brand, #5b9bff); } 50% { background: rgba(91, 155, 255, 0.5); } }
+/* 读完但未勾选就点继续：勾选框抖动提醒 */
+.agree-shake { animation: agreeShake 0.5s ease-in-out 2; }
+@keyframes agreeShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .license-box h4 { font-size: 14.5px; margin: 20px 0 8px; color: var(--tx); }
 .license-box h4:first-child { margin-top: 0; }
 .license-box p { font-size: 12.8px; line-height: 1.9; color: var(--tx-sub); margin: 7px 0; }
@@ -377,7 +386,8 @@ body::after {
 .checkbox.checked svg { opacity: 1; transform: none; }
 .agree-text { font-size: 13.5px; color: var(--tx-sub); cursor: pointer; transition: color 0.15s; }
 .agree-text:hover { color: var(--tx); }
-.agree-text em { font-style: normal; color: var(--tx-faint); font-size: 12px; pointer-events: none; }
+.agree-text em { font-style: normal; color: var(--tx-faint); font-size: 12px; pointer-events: none; transition: color 0.2s; }
+.agree-text em.nudge { color: var(--brand); font-weight: 600; }
 
 /* ---------- ③ 自定义选项 ---------- */
 .opt-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; margin-top: 4px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
@@ -577,7 +587,12 @@ body::after {
 
 .pick-modal { width: 560px; border-radius: 18px; padding: 20px 22px 18px; background: var(--panel-solid); border: 1px solid var(--border); box-shadow: var(--shadow); }
 .pick-modal h3 { font-size: 16px; }
-.pick-crumbs { display: flex; align-items: center; gap: 2px; margin-top: 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--input); flex-wrap: wrap; font-size: 12.5px; min-height: 36px; }
+/* 常用位置快捷行：桌面 / 下载 / 文档 */
+.pick-places { display: flex; gap: 8px; margin-top: 12px; }
+.pick-place { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border); background: var(--input); color: var(--tx-sub); font-family: inherit; font-size: 12.5px; padding: 7px 4px; border-radius: 9px; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.pick-place svg { width: 15px; height: 15px; flex: none; }
+.pick-place:hover { background: rgba(140, 170, 210, 0.16); color: var(--tx); border-color: var(--border-strong); }
+.pick-crumbs { display: flex; align-items: center; gap: 2px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--input); flex-wrap: wrap; font-size: 12.5px; min-height: 36px; }
 .pick-crumb { border: 0; background: transparent; color: var(--tx-sub); font-family: inherit; font-size: 12.5px; padding: 3px 7px; border-radius: 6px; cursor: pointer; }
 .pick-crumb:hover { background: rgba(140, 170, 210, 0.14); color: var(--tx); }
 .pick-crumb.current { color: var(--tx); font-weight: 600; }

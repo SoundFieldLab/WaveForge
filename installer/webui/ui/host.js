@@ -51,6 +51,7 @@
     finish: function (opts) { return invoke('finish', opts || {}) },
     openFolder: function (dir) { return invoke('openFolder', { dir: dir }) },
     listDir: function (path) { return invoke('listDir', { path: path }) },
+    getKnownFolders: function () { return invoke('getKnownFolders', {}) },
     createDir: function (path, name) { return invoke('createDir', { path: path, name: name }) },
     scanUninstall: function () { return invoke('scanUninstall', {}) },
     runUninstall: function (keep) { return invoke('runUninstall', { keep: keep || [] }) },
@@ -156,6 +157,9 @@
         var key = (path || '').replace(/[\\/]+$/, '')
         var dirs = (key === '' ? ['C:', 'D:', 'E:'] : tree[key]) || []
         return Promise.resolve({ dirs: dirs, root: key === '' })
+      },
+      getKnownFolders: function () {
+        return Promise.resolve({ desktop: 'C:\\Users\\Demo\\Desktop', downloads: 'C:\\Users\\Demo\\Downloads', documents: 'C:\\Users\\Demo\\Documents' })
       },
       createDir: function () { return Promise.resolve(true) },
       debugLog: function (msg) { console.log('[wf]', msg) },

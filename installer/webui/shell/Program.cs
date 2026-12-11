@@ -326,6 +326,7 @@ namespace WaveForge.SetupUI
                 case "finish": _uninstallFinished = true; return DoFinish(a);
                 case "openFolder": DoOpenFolder(ArgStr(a, "dir")); return null;
                 case "listDir": return DoListDir(ArgStr(a, "path"));
+                case "getKnownFolders": return DoGetKnownFolders();
                 case "createDir": return DoCreateDir(ArgStr(a, "path"), ArgStr(a, "name"));
                 case "log": Log("[js] " + ArgStr(a, "msg")); return null;
                 case "minimize": WindowState = FormWindowState.Minimized; return null;
@@ -499,6 +500,24 @@ namespace WaveForge.SetupUI
         private void DoOpenFolder(string dir)
         {
             try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + dir + "\""); } catch { }
+        }
+
+        // 常用位置（自绘目录浏览的快捷项）：桌面 / 下载 / 文档
+        private object DoGetKnownFolders()
+        {
+            string Get(int id)
+            {
+                try { return Environment.GetFolderPath((Environment.SpecialFolder)id) ?? ""; }
+                catch { return ""; }
+            }
+            return new
+            {
+                desktop = Get((int)Environment.SpecialFolder.DesktopDirectory),
+                downloads = Get((int)Environment.SpecialFolder.UserProfile) is string up && !string.IsNullOrEmpty(up)
+                    ? Path.Combine(up, "Downloads")
+                    : "",
+                documents = Get((int)Environment.SpecialFolder.MyDocuments),
+            };
         }
 
         // 自绘目录浏览弹窗：列出 path 的子文件夹；path 为空表示“此电脑”层（由前端用驱动列表渲染）
